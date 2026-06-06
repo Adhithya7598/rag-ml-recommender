@@ -1,0 +1,8 @@
+
+Classification → Logistic Regression, Random Forest, XGBoost  
+Regression → Linear Regression, Ridge, XGBoost  
+Text → BERT, GPT  
+Time Series → ARIMA, LSTM, Prophet  
+
+Small Data → Simple models  
+Large Data → XGBoost, Neural Networks  

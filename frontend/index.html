@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML Recommender | Dual AI Engine</title>
+    <meta name="description" content="Real-time ML model recommendation engine powered by Gemini AI with RAG context.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg: #0a0b14;
+            --surface: #12141f;
+            --surface2: #1a1d2e;
+            --border: rgba(255,255,255,0.08);
+            --primary: #7c6cf5;
+            --primary-glow: rgba(124,108,245,0.3);
+            --accent: #00d4aa;
+            --accent2: #f59e0b;
+            --text: #e8eaf6;
+            --muted: #8892b0;
+            --radius: 16px;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .glow-bg {
+            position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+            width: 800px; height: 500px;
+            background: radial-gradient(ellipse, rgba(124,108,245,0.15) 0%, transparent 70%);
+            pointer-events: none; z-index: 0;
+        }
+
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+        header {
+            padding: 40px 0 24px;
+            text-align: center;
+        }
+        .logo { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
+        .logo .icon { font-size: 2rem; }
+        .logo h1 { font-size: 2.4rem; font-weight: 800; background: linear-gradient(135deg, #a78bfa, #00d4aa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .subtitle { color: var(--muted); font-size: 1rem; font-weight: 400; }
+
+        .search-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin: 28px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        textarea {
+            width: 100%; background: var(--surface2);
+            border: 1px solid var(--border); border-radius: 10px;
+            padding: 14px 16px; color: var(--text); font-family: inherit;
+            font-size: 0.95rem; resize: vertical; min-height: 80px;
+            outline: none; transition: border 0.2s;
+        }
+        textarea:focus { border-color: var(--primary); }
+        textarea::placeholder { color: var(--muted); }
+
+        .upload-zone {
+            border: 2px dashed var(--border); border-radius: 10px;
+            padding: 18px; cursor: pointer; text-align: center;
+            transition: all 0.2s; background: var(--surface2);
+        }
+        .upload-zone:hover { border-color: var(--primary); background: rgba(124,108,245,0.05); }
+        .upload-zone.dragover { border-color: var(--accent); background: rgba(0,212,170,0.07); }
+        .upload-icon { font-size: 1.5rem; }
+        .upload-zone p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+        button#recommendBtn {
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            background: linear-gradient(135deg, var(--primary), #5b4de0);
+            border: none; border-radius: 10px; color: #fff;
+            font-family: inherit; font-size: 1rem; font-weight: 600;
+            padding: 14px 32px; cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            box-shadow: 0 4px 20px var(--primary-glow);
+        }
+        button#recommendBtn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px var(--primary-glow); }
+        button#recommendBtn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        .loader {
+            width: 18px; height: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0 40px;
+        }
+        @media (max-width: 768px) { .result-grid { grid-template-columns: 1fr; } }
+
+        .recommender-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            min-height: 200px;
+        }
+
+        .card-label-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .card-label-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 12px; border-radius: 20px;
+            font-size: 0.8rem; font-weight: 600;
+        }
+        .badge-direct { background: rgba(124,108,245,0.15); color: #a78bfa; border: 1px solid rgba(124,108,245,0.3); }
+        .badge-rag    { background: rgba(0,212,170,0.12);  color: #00d4aa;  border: 1px solid rgba(0,212,170,0.3); }
+
+        .pulse-indicator {
+            width: 10px; height: 10px; border-radius: 50%; display: none;
+            animation: pulse-anim 1.2s ease-in-out infinite;
+        }
+        .direct-pulse { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+        .rag-pulse    { background: var(--accent);  box-shadow: 0 0 8px var(--accent); }
+        @keyframes pulse-anim { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.4; transform:scale(1.5); } }
+
+        /* Skeleton */
+        .skeleton-line {
+            height: 14px; border-radius: 8px;
+            background: linear-gradient(90deg, var(--surface2) 25%, var(--border) 50%, var(--surface2) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            margin-bottom: 10px;
+        }
+        .skeleton-title { height: 20px; width: 60%; }
+        .skeleton-line:not(.skeleton-title):not(.short) { width: 90%; }
+        .skeleton-line.short { width: 45%; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* Markdown styling */
+        .markdown-body h1, .markdown-body h2, .markdown-body h3 { color: var(--text); margin: 14px 0 6px; font-weight: 600; }
+        .markdown-body h3 { font-size: 1rem; color: #a78bfa; }
+        .markdown-body p { color: var(--muted); font-size: 0.92rem; line-height: 1.65; margin-bottom: 10px; }
+        .markdown-body ul, .markdown-body ol { padding-left: 22px; color: var(--muted); font-size: 0.92rem; margin-bottom: 10px; }
+        .markdown-body li { margin-bottom: 4px; line-height: 1.55; }
+        .markdown-body strong { color: var(--text); }
+        .markdown-body code { background: var(--surface2); padding: 2px 6px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.82em; color: var(--accent); }
+        .markdown-body hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+
+        .error-box {
+            background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+            border-radius: 10px; padding: 16px 20px; margin: 12px 0; display: none;
+        }
+        .error-box p { color: #f87171; font-size: 0.9rem; }
+
+        footer { text-align: center; padding: 24px 0; color: var(--muted); font-size: 0.82rem; }
+
+        /* Status bar */
+        #statusBar {
+            background: rgba(0,212,170,0.1); border: 1px solid rgba(0,212,170,0.25);
+            border-radius: 8px; padding: 8px 16px; margin-bottom: 16px;
+            font-size: 0.82rem; color: var(--accent); display: none;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="glow-bg"></div>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <span class="icon">⚡</span>
+                <h1>ML Recommender</h1>
+            </div>
+            <p class="subtitle">Real-time Comparative AI · Direct Gemini vs RAG-Enhanced Gemini</p>
+        </header>
+
+        <main>
+            <div id="statusBar">✅ Backend connected — ready to recommend</div>
+
+            <div class="search-box">
+                <textarea id="queryInput" placeholder="Describe your ML problem... e.g. binary classification with 50k tabular rows, customer churn prediction, NLP sentiment analysis"></textarea>
+
+                <div class="upload-zone" id="dropZone">
+                    <input type="file" id="fileInput" hidden>
+                    <span class="upload-icon">📁</span>
+                    <p id="fileLabel">Drag &amp; Drop any dataset / file or click to upload</p>
+                </div>
+
+                <button id="recommendBtn">
+                    <span>Get Recommendations</span>
+                    <div class="loader" id="btnLoader" style="display:none;"></div>
+                </button>
+            </div>
+
+            <div id="errorBox" class="error-box">
+                <p>⚠️ Failed to connect. Make sure the backend is running: <code>uvicorn main:app --host 127.0.0.1 --port 8000</code></p>
+            </div>
+
+            <div id="resultContainer" style="display:none;">
+                <div class="result-grid">
+                    <div class="recommender-card" id="directCard">
+                        <div class="card-label-row">
+                            <span class="card-label-badge badge-direct">🔮 Direct AI</span>
+                            <span class="pulse-indicator direct-pulse" id="directPulse"></span>
+                        </div>
+                        <div class="markdown-body" id="directContent">
+                            <div class="skeleton-line skeleton-title"></div>
+                            <div class="skeleton-line"></div>
+                            <div class="skeleton-line"></div>
+                            <div class="skeleton-line short"></div>
+                        </div>
+                    </div>
+
+                    <div class="recommender-card" id="ragCard">
+                        <div class="card-label-row">
+                            <span class="card-label-badge badge-rag">📚 RAG Context AI</span>
+                            <span class="pulse-indicator rag-pulse" id="ragPulse"></span>
+                        </div>
+                        <div class="markdown-body" id="ragContent">
+                            <div class="skeleton-line skeleton-title"></div>
+                            <div class="skeleton-line"></div>
+                            <div class="skeleton-line"></div>
+                            <div class="skeleton-line short"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Powered by Gemini AI + TF-IDF RAG · Backend: <code>http://127.0.0.1:8000</code></p>
+        </footer>
+    </div>
+
+    <script>
+    // ─── Inline marked.js (minimal markdown parser - no CDN needed) ───────────
+    function renderMarkdown(md) {
+        if (!md) return '';
+        return md
+            // headers
+            .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+            .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+            .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+            // bold
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            // inline code
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            // hr
+            .replace(/^---$/gm, '<hr>')
+            // bullets
+            .replace(/^\*   (.+)$/gm, '<li>$1</li>')
+            .replace(/^-   (.+)$/gm, '<li>$1</li>')
+            .replace(/^\* (.+)$/gm, '<li>$1</li>')
+            .replace(/^- (.+)$/gm, '<li>$1</li>')
+            // wrap consecutive li in ul
+            .replace(/(<li>.*<\/li>\n?)+/g, m => '<ul>' + m + '</ul>')
+            // paragraphs: double newline
+            .replace(/\n\n/g, '</p><p>')
+            .replace(/^(?!<[huli]|<hr)(.+)$/gm, '<p>$1</p>')
+            // clean up empty p tags
+            .replace(/<p><\/p>/g, '')
+            // single newlines to br inside paragraphs
+            .replace(/<p>(.+?)\n(.+?)<\/p>/gs, (m, a, b) => `<p>${a}<br>${b}</p>`);
+    }
+
+    const BACKEND = 'http://localhost:8000';
+
+    // Ping backend on load
+    window.addEventListener('load', async () => {
+        try {
+            const r = await fetch(BACKEND + '/recommend/direct', {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({query: 'ping'}),
+                signal: AbortSignal.timeout(4000)
+            });
+            if (r.ok) {
+                document.getElementById('statusBar').style.display = 'block';
+                // Consume and discard
+                await r.body.cancel();
+            }
+        } catch(e) {
+            // silent — user will see error on submit
+        }
+    });
+
+    let selectedFile = null;
+
+    const queryInput   = document.getElementById('queryInput');
+    const fileInput    = document.getElementById('fileInput');
+    const dropZone     = document.getElementById('dropZone');
+    const fileLabel    = document.getElementById('fileLabel');
+    const recommendBtn = document.getElementById('recommendBtn');
+    const btnLoader    = document.getElementById('btnLoader');
+    const btnText      = recommendBtn.querySelector('span');
+    const errorBox     = document.getElementById('errorBox');
+    const resultContainer = document.getElementById('resultContainer');
+    const directContent   = document.getElementById('directContent');
+    const ragContent      = document.getElementById('ragContent');
+    const directPulse     = document.getElementById('directPulse');
+    const ragPulse        = document.getElementById('ragPulse');
+
+    const SKELETON = `
+        <div class="skeleton-line skeleton-title"></div>
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line"></div>
+        <div class="skeleton-line short"></div>`;
+
+    // File picker
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => {
+        if (e.target.files.length > 0) {
+            selectedFile = e.target.files[0];
+            fileLabel.textContent = `✅ Selected: ${selectedFile.name}`;
+            dropZone.style.borderColor = '#00d4aa';
+        }
+    });
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault(); dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length > 0) {
+            selectedFile = e.dataTransfer.files[0];
+            fileLabel.textContent = `✅ Selected: ${selectedFile.name}`;
+            dropZone.style.borderColor = '#00d4aa';
+        }
+    });
+
+    async function streamTo(url, body, isFormData, contentEl, pulseEl) {
+        pulseEl.style.display = 'inline-block';
+        contentEl.innerHTML = SKELETON;
+
+        const opts = isFormData
+            ? { method:'POST', body }
+            : { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) };
+
+        let md = '';
+        let cleared = false;
+
+        try {
+            const resp = await fetch(url, opts);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+            const reader = resp.body.getReader();
+            const dec    = new TextDecoder();
+            let buf = '';
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buf += dec.decode(value, { stream: true });
+                const lines = buf.split('\n');
+                buf = lines.pop();
+
+                for (const line of lines) {
+                    const t = line.trim();
+                    if (!t.startsWith('data: ')) continue;
+                    try {
+                        const obj = JSON.parse(t.slice(6));
+                        if (obj.error) throw new Error(obj.error);
+                        if (obj.text) {
+                            if (!cleared) { contentEl.innerHTML = ''; cleared = true; }
+                            md += obj.text;
+                            contentEl.innerHTML = renderMarkdown(md);
+                        }
+                    } catch(err) { /* skip bad chunks */ }
+                }
+            }
+            // flush
+            if (buf.trim().startsWith('data: ')) {
+                try {
+                    const obj = JSON.parse(buf.trim().slice(6));
+                    if (obj.text) { md += obj.text; contentEl.innerHTML = renderMarkdown(md); }
+                } catch(e){}
+            }
+        } catch(err) {
+            contentEl.innerHTML = `<div style="color:#f87171;padding:8px;">⚠️ ${err.message}</div>`;
+        } finally {
+            pulseEl.style.display = 'none';
+        }
+    }
+
+    async function run() {
+        const query = queryInput.value.trim();
+        if (!query && !selectedFile) { alert('Please type a query or upload a file.'); return; }
+
+        errorBox.style.display = 'none';
+        recommendBtn.disabled = true;
+        btnLoader.style.display = 'block';
+        btnText.style.opacity = '0.5';
+        resultContainer.style.display = 'block';
+        resultContainer.scrollIntoView({ behavior: 'smooth' });
+
+        let directUrl, ragUrl, directBody, ragBody, isForm;
+
+        if (selectedFile) {
+            const fd1 = new FormData(); fd1.append('file', selectedFile);
+            const fd2 = new FormData(); fd2.append('file', selectedFile);
+            directUrl = `${BACKEND}/upload/direct`;
+            ragUrl    = `${BACKEND}/upload/rag`;
+            directBody = fd1; ragBody = fd2; isForm = true;
+        } else {
+            directUrl = `${BACKEND}/recommend/direct`;
+            ragUrl    = `${BACKEND}/recommend/rag`;
+            directBody = { query }; ragBody = { query }; isForm = false;
+        }
+
+        await Promise.allSettled([
+            streamTo(directUrl, directBody, isForm, directContent, directPulse),
+            streamTo(ragUrl,    ragBody,    isForm, ragContent,    ragPulse)
+        ]);
+
+        recommendBtn.disabled = false;
+        btnLoader.style.display = 'none';
+        btnText.style.opacity = '1';
+    }
+
+    recommendBtn.addEventListener('click', run);
+    queryInput.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); }
+    });
+    </script>
+</body>
+</html>
